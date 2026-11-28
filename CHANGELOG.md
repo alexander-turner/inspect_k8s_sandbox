@@ -7,6 +7,8 @@
   and `exec()` no longer leaves that marker at the end of stdout when it arrives in
   two pieces. A command that leaves a background process holding its stdout or
   stderr open now returns within about a second of exiting.
+- Fix `exec()` dropping stderr that arrives after stdout has ended, seen on Kata
+  Containers.
 - A Helm release that never becomes ready now reports a failed container's termination
   message (the last 300 characters of its log tail under
   `terminationMessagePolicy: FallbackToLogsOnError`), and no longer lists init containers

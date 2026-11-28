@@ -252,6 +252,76 @@ class TestScriptInAShell:
         assert result.stdout == _marker(0)
 
 
+class _ShellWSClient(WSClient):
+    """An exec websocket that runs the script exec() writes in a local shell.
+
+    It sends all of stdout, then all of stderr, then the status frame, one frame per
+    blocking update(). A poll with no wait (`timeout=0`) finds nothing: the next frame
+    is still in transit, as stderr can be on a Kata pod after stdout has ended.
+    """
+
+    def __init__(self) -> None:
+        self._connected = True
+        self._channels: dict[int, bytes] = {}
+        self.binary = True
+        self.sock = None
+        self._script: list[str] = []
+        self._frames: list[tuple[int, bytes]] | None = None
+
+    def write_stdin(self, data: str) -> None:
+        self._script.append(data)
+
+    def update(self, timeout: float | None = 0) -> None:
+        if not self.is_open():
+            return
+        if self._frames is None:
+            ran = _run_script(["/bin/sh"], "".join(self._script))
+            self._frames = [
+                (STDOUT, ran.stdout),
+                (STDERR, ran.stderr),
+                _status(ran.returncode),
+            ]
+        if not self._frames:
+            self._connected = False
+        elif timeout != 0:
+            channel, data = self._frames.pop(0)
+            self._channels[channel] = self._channels.get(channel, b"") + data
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Requires a POSIX shell")
+class TestStderrAfterStdoutEnds:
+    """Stderr arriving after stdout's end marker still reaches the caller."""
+
+    @pytest.mark.parametrize(
+        ("command", "expected"),
+        [
+            pytest.param("echo reason >&2; exit 1", (1, "", "reason\n"), id="stderr"),
+            pytest.param(
+                "echo out; echo reason >&2; exit 1",
+                (1, "out\n", "reason\n"),
+                id="both",
+            ),
+        ],
+    )
+    def test_exec_returns_late_stderr(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        command: str,
+        expected: tuple[int, str, str],
+    ) -> None:
+        def fake_websocket(**kwargs: object) -> Generator[WSClient, None, None]:
+            yield _ShellWSClient()
+
+        op = ExecuteOperation(MagicMock())
+        monkeypatch.setattr(op, "create_websocket_client_for_exec", fake_websocket)
+
+        result = op.exec(
+            ["sh", "-c", command], stdin=None, cwd=None, env={}, user=None, timeout=None
+        )
+
+        assert (result.returncode, result.stdout, result.stderr) == expected
+
+
 class TestBrokenPipeAfterMarkers:
     """The connection can drop after both markers but before the status arrives."""
 
