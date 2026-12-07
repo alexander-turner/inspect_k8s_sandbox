@@ -1,4 +1,5 @@
 import ipaddress
+import json
 import pathlib
 import re
 import subprocess
@@ -207,6 +208,39 @@ def test_pod_annotations_reach_only_their_service_pod(
         **release,
         "mine": "server",
     }
+
+
+def test_peers_annotation_names_each_other_service_under_its_own_names(
+    chart_dir: Path, test_resources_dir: Path
+) -> None:
+    documents = _run_helm_template(
+        chart_dir,
+        test_resources_dir / "multiple-services-values.yaml",
+        "peersAnnotation=example.com/peers,"
+        "services.default.dnsRecord=true,services.server.dnsRecord=true,"
+        "services.server.additionalDnsRecords[0]=api",
+    )
+
+    pods = {
+        s["metadata"]["name"]: s["spec"]["template"]["metadata"]["annotations"]
+        for s in _get_documents(documents, "StatefulSet")
+    }
+    # The release's Service names hold the release name, which only the chart knows.
+    assert json.loads(pods["agent-env-my-release-default"]["example.com/peers"]) == [
+        "server=agent-env-my-release-server",
+        "api=agent-env-my-release-server",
+    ]
+    assert json.loads(pods["agent-env-my-release-server"]["example.com/peers"]) == [
+        "default=agent-env-my-release-default",
+    ]
+
+
+def test_no_peers_annotation_unless_the_values_name_its_key(chart_dir: Path) -> None:
+    documents = _run_helm_template(chart_dir)
+
+    for stateful_set in _get_documents(documents, "StatefulSet"):
+        annotations = stateful_set["spec"]["template"]["metadata"]["annotations"]
+        assert not any(key.endswith("/peers") for key in annotations or {})
 
 
 def test_termination_grace_period_is_set_per_service(

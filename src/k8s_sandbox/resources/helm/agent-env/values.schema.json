@@ -334,6 +334,9 @@
     },
     "priorityClassName": {
       "type": ["string", "null"]
+    },
+    "peersAnnotation": {
+      "type": "string"
     }
   },
   "required": [

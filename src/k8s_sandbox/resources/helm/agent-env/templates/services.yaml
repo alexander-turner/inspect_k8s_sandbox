@@ -42,6 +42,21 @@ spec:
       {{- range $key, $value := $service.podAnnotations }}
       {{- $_ := set $podAnnotations $key $value }}
       {{- end }}
+      {{- /* A runtime that opens a pod only the Services it names reads them, each under its
+             compose name and extra records, from the annotation peersAnnotation names. */}}
+      {{- with $.Values.peersAnnotation }}
+      {{- $key := . }}
+      {{- $peers := list }}
+      {{- range $other, $spec := $.Values.services }}
+      {{- if and (ne $other $name) (include "shouldCreateDnsRecord" $spec) }}
+      {{- $target := printf "%s-%s" (include "agentEnv.fullname" $) $other }}
+      {{- range concat (list $other) ($spec.additionalDnsRecords | default list) }}
+      {{- $peers = append $peers (printf "%s=%s" . $target) }}
+      {{- end }}
+      {{- end }}
+      {{- end }}
+      {{- $_ := set $podAnnotations $key (toJson $peers) }}
+      {{- end }}
       {{- $egressProxy := include "agentEnv.egressProxy" (dict "root" $ "service" $service) }}
       {{- if $egressProxy }}
       {{- $_ := set $podAnnotations "inspect-k8s-sandbox/egress-proxy" $egressProxy }}

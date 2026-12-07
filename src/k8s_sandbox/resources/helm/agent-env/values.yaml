@@ -88,6 +88,10 @@ corednsSecurityContext:
   runAsUser: 65532
   seccompProfile:
     type: RuntimeDefault
+# -- An annotation key under which every pod lists, as a JSON array of `ALIAS=SERVICE`,
+# each other service's Service by its compose name and additional DNS records, for a pod
+# runtime that opens a pod only the Services it names. Empty writes none.
+peersAnnotation: ""
 # -- PriorityClass for every service's pod. Unset, pods get the cluster default.
 priorityClassName: null
 # -- A collection of services to deploy within the agent environment. A service can

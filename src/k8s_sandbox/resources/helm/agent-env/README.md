@@ -26,6 +26,7 @@
 | labels | object | `{}` | A dict of labels to apply to resources within the agent environment. |
 | networkPolicy.enabled | bool | `true` | Render the CiliumNetworkPolicies. Set false on a cluster without Cilium; the cluster or pod runtime must then enforce egress and isolation. While false, the allow* values, `networks` and `networkIsolated` are rejected. |
 | networks | object | `{}` | Defines network names that can be attached to services in order to specify subsets of services that can communicate with one another. Names must be lower case alphanumeric with `-` or `.`, and at most 55 characters. |
+| peersAnnotation | string | `""` | An annotation key under which every pod lists, as a JSON array of `ALIAS=SERVICE`, each other service's Service by its compose name and additional DNS records, for a pod runtime that opens a pod only the Services it names. Empty writes none. |
 | priorityClassName | string | `nil` | PriorityClass for every service's pod. Unset, pods get the cluster default. |
 | serviceAccountCreate | bool | `false` | Whether to create the selected ServiceAccount. Keep disabled to use an externally managed ServiceAccount across concurrent sandbox releases. |
 | serviceAccountName | string | `nil` | Service account name for sandbox pods. The account must already exist unless `serviceAccountCreate` is enabled. |
